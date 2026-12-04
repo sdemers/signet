@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { decodeEntities, extractMeta } from '../src/lib/server/preview';
+
+describe('decodeEntities', () => {
+	it('decodes named and numeric entities', () => {
+		expect(decodeEntities('Tom &amp; Jerry &#39;show&#x27;')).toBe("Tom & Jerry 'show'");
+		expect(decodeEntities('&unknown; stays')).toBe('&unknown; stays');
+	});
+});
+
+describe('extractMeta', () => {
+	it('prefers Open Graph tags and resolves a relative image', () => {
+		const html = `
+			<html><head>
+				<title>Fallback title</title>
+				<meta property="og:title" content="Real &amp; Title" />
+				<meta property="og:description" content="A description" />
+				<meta property="og:image" content="/img/hero.png" />
+			</head><body></body></html>`;
+
+		expect(extractMeta(html, 'https://example.com/post/1')).toEqual({
+			title: 'Real & Title',
+			description: 'A description',
+			imageUrl: 'https://example.com/img/hero.png'
+		});
+	});
+
+	it('falls back to twitter, image_src and the first large image', () => {
+		const twitter = extractMeta(
+			`<head><meta name="twitter:image" content="https://cdn.test/a.jpg"></head>`,
+			'https://example.com'
+		);
+		expect(twitter.imageUrl).toBe('https://cdn.test/a.jpg');
+
+		const link = extractMeta(
+			`<head><link rel="image_src" href="//cdn.test/b.png"></head>`,
+			'https://example.com'
+		);
+		expect(link.imageUrl).toBe('https://cdn.test/b.png');
+
+		const img = extractMeta(
+			`<body>
+				<img src="/tiny.gif" width="16" height="16" />
+				<img src="/big.jpg" width="640" height="480" />
+			</body>`,
+			'https://example.com'
+		);
+		expect(img.imageUrl).toBe('https://example.com/big.jpg');
+	});
+
+	it('ignores data URIs and falls back to the title element', () => {
+		const result = extractMeta(
+			`<head><title>  Spaced
+				out  </title><meta property="og:image" content="data:image/png;base64,AAAA"></head>`,
+			'https://example.com'
+		);
+		expect(result.imageUrl).toBeNull();
+		expect(result.title).toBe('Spaced out');
+	});
+});

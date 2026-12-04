@@ -1,0 +1,33 @@
+# dependencies
+node_modules
+
+# build output
+/build
+/dist
+/.svelte-kit
+
+# local data: SQLite database and cached thumbnails
+/data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# environment
+.env
+.env.*
+!.env.example
+*.local
+
+# vite temp files
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+.vite
+
+# logs, caches and editor/OS noise
+*.log
+npm-debug.log*
+coverage
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
