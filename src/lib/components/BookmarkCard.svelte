@@ -154,7 +154,7 @@
 					enctype="multipart/form-data"
 					use:enhance={() => {
 						return async ({ result, update }) => {
-							if (result.type === 'success') {
+							if (result.type === 'success' || result.type === 'redirect') {
 								editOpen = false;
 								pickerGeneration += 1;
 							}
@@ -163,6 +163,7 @@
 					}}
 				>
 					<input type="hidden" name="id" value={bookmark.id} />
+					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 					<label class="text-xs text-zinc-500" for="title-{bookmark.id}">Title</label>
 					<input id="title-{bookmark.id}" name="title" value={bookmark.title} class={inputClass} />
 					<div class="mt-2">
@@ -184,6 +185,7 @@
 
 				<form method="POST" action="?/moveBookmark" use:enhance class="flex gap-2">
 					<input type="hidden" name="id" value={bookmark.id} />
+					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 					<select name="listId" class="flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs">
 						{#each lists as list (list.id)}
 							<option value={list.id} selected={list.id === bookmark.listId}>{list.name}</option>
@@ -205,6 +207,7 @@
 					}}
 				>
 					<input type="hidden" name="id" value={bookmark.id} />
+					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 					<button class="w-full rounded-md bg-rose-50 px-2 py-1.5 text-xs text-rose-700 hover:bg-rose-100">
 						Delete bookmark
 					</button>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { forgetPassphrase } from '#lib/passphrase-storage';
 	import type { List } from '#lib/server/lists';
 
@@ -48,6 +49,7 @@
 						>
 							<form method="POST" action="?/renameList" use:enhance>
 								<input type="hidden" name="id" value={list.id} />
+								<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 								<label class="text-xs text-zinc-500" for="rename-{list.id}">Rename</label>
 								<input id="rename-{list.id}" name="name" value={list.name} class={inputClass} />
 								<button class="mt-2 w-full rounded-md bg-zinc-100 px-2 py-1 text-xs hover:bg-zinc-200">
@@ -57,6 +59,7 @@
 
 							<form method="POST" action="?/mergeLists" use:enhance>
 								<input type="hidden" name="sourceId" value={list.id} />
+								<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 								<label class="text-xs text-zinc-500" for="merge-{list.id}">Merge into</label>
 								<select id="merge-{list.id}" name="targetId" class={inputClass}>
 									{#each lists.filter((other) => other.id !== list.id) as other (other.id)}
@@ -70,6 +73,7 @@
 
 							<form method="POST" action="?/deleteList" use:enhance>
 								<input type="hidden" name="id" value={list.id} />
+								<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 								<button class="w-full rounded-md bg-rose-50 px-2 py-1 text-xs text-rose-700 hover:bg-rose-100">
 									Delete (bookmarks move to Default)
 								</button>
@@ -87,7 +91,7 @@
 			action="?/createList"
 			use:enhance={() => {
 				return async ({ result, update }) => {
-					if (result.type === 'success') {
+					if (result.type === 'success' || result.type === 'redirect') {
 						newName = '';
 						creating = false;
 					}
@@ -102,6 +106,7 @@
 				class={inputClass}
 				required
 			/>
+			<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 			<div class="mt-2 flex gap-2">
 				<button class="flex-1 rounded-md bg-indigo-600 px-2 py-1.5 text-xs text-white hover:bg-indigo-500">
 					Create
@@ -125,13 +130,10 @@
 		</button>
 	{/if}
 
-	<form
-		method="POST"
-		action="?/logout"
-		onsubmit={() => forgetPassphrase()}
-		class="mt-auto"
-	>
-		<button class="w-full rounded-lg px-3 py-2 text-left text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800">
+	<form method="POST" action="?/logout" onsubmit={() => forgetPassphrase()}>
+		<button
+			class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-left text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+		>
 			Log out
 		</button>
 	</form>

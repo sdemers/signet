@@ -180,15 +180,18 @@ export const actions: Actions = {
 		}
 
 		updateBookmark(id, { title, tags, image });
-		return { ok: true };
+		// Redirect back to the current list; returning data would make enhance
+		// reload at ?/updateBookmark, which drops the list from the URL.
+		throw redirect(303, backTo(form));
 	},
 
 	deleteBookmark: async ({ request }) => {
-		const id = asId((await request.formData()).get('id'));
+		const form = await request.formData();
+		const id = asId(form.get('id'));
 		if (!id) return fail(400, { error: 'Bookmark not found' });
 
 		deleteBookmark(id);
-		return { ok: true };
+		throw redirect(303, backTo(form));
 	},
 
 	moveBookmark: async ({ request }) => {
@@ -198,7 +201,7 @@ export const actions: Actions = {
 		if (!id || !listId) return fail(400, { error: 'Pick a destination list' });
 
 		moveBookmark(id, listId);
-		return { ok: true };
+		throw redirect(303, backTo(form));
 	},
 
 	archiveBookmark: async ({ request }) => {
@@ -216,13 +219,14 @@ export const actions: Actions = {
 	},
 
 	createList: async ({ request }) => {
-		const name = String((await request.formData()).get('name') ?? '');
+		const form = await request.formData();
+		const name = String(form.get('name') ?? '');
 		try {
 			createList(name);
-			return { ok: true };
 		} catch (error) {
 			return fail(400, { error: message(error, 'Could not create the list') });
 		}
+		throw redirect(303, backTo(form));
 	},
 
 	renameList: async ({ request }) => {
@@ -233,22 +237,23 @@ export const actions: Actions = {
 
 		try {
 			renameList(id, name);
-			return { ok: true };
 		} catch (error) {
 			return fail(400, { error: message(error, 'Could not rename the list') });
 		}
+		throw redirect(303, backTo(form));
 	},
 
 	deleteList: async ({ request }) => {
-		const id = asId((await request.formData()).get('id'));
+		const form = await request.formData();
+		const id = asId(form.get('id'));
 		if (!id) return fail(400, { error: 'List not found' });
 
 		try {
 			deleteList(id);
-			return { ok: true };
 		} catch (error) {
 			return fail(400, { error: message(error, 'Could not delete the list') });
 		}
+		throw redirect(303, backTo(form));
 	},
 
 	mergeLists: async ({ request }) => {
@@ -259,10 +264,10 @@ export const actions: Actions = {
 
 		try {
 			mergeLists(sourceId, targetId);
-			return { ok: true };
 		} catch (error) {
 			return fail(400, { error: message(error, 'Could not merge the lists') });
 		}
+		throw redirect(303, backTo(form));
 	},
 
 	logout: async ({ cookies }) => {
