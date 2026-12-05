@@ -15,17 +15,17 @@ For a production build:
 
 ```sh
 npm run build
-ORIGIN=https://signet.example.com PORT=3000 node build
+ORIGIN=https://signet.example.com PORT=3001 node build
 ```
 
-`ORIGIN` matters: adapter-node assumes `https` for the request origin, so on plain HTTP (local testing) you must set `ORIGIN=http://localhost:3000` or every form POST is rejected as cross-site.
+`ORIGIN` matters: adapter-node assumes `https` for the request origin, so on plain HTTP (local testing) you must set `ORIGIN=http://localhost:3001` or every form POST is rejected as cross-site.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `DATA_DIR` | `./data` | SQLite database (bookmarks, thumbnails, sessions) |
-| `PORT` | `3000` | HTTP port for `node build` |
+| `PORT` | `3001` | HTTP port for `node build` |
 | `ORIGIN` | derived from request | Public origin, used for CSRF checks |
 | `BODY_SIZE_LIMIT` | `512K` | adapter-node request body cap — set to `6M` to allow 5 MB image uploads |
 

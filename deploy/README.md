@@ -152,7 +152,7 @@ docker compose up -d
 ```
 
 Caddy for TLS (recommended): run Caddy on the host (per step 6 above) and
-reverse-proxy to `localhost:3000`.
+reverse-proxy to `localhost:3001`.
 
 Visit `https://signet.yourdomain.com` → `/setup` to choose your passphrase.
 Bookmarks and thumbnails persist in the `signet-data` Docker volume.
