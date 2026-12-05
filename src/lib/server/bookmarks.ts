@@ -1,4 +1,6 @@
-import { db } from './db';
+import type { Thumbnail } from './image';
+import { prepareThumbnail } from './image';
+import { db, getSetting, setSetting } from './db';
 import { pruneTags, setBookmarkTags } from './tags';
 
 export const PAGE_SIZE = 30;
@@ -22,7 +24,7 @@ interface BookmarkRow {
 	title: string;
 	description: string | null;
 	domain: string;
-	image_path: string | null;
+	image_hash: string | null;
 	created_at: number;
 }
 
@@ -65,7 +67,7 @@ function attachTags(rows: BookmarkRow[]): Bookmark[] {
 		title: row.title,
 		description: row.description ?? '',
 		domain: row.domain,
-		image: row.image_path,
+		image: row.image_hash ? `/thumbs/${row.id}?v=${row.image_hash}` : null,
 		createdAt: row.created_at,
 		tags: byBookmark.get(row.id) ?? []
 	}));
@@ -104,7 +106,7 @@ export function searchBookmarks(input: SearchInput): { bookmarks: Bookmark[]; to
 
 	const rows = db
 		.prepare(
-			`SELECT b.id, b.list_id, b.url, b.title, b.description, b.domain, b.image_path, b.created_at
+			`SELECT b.id, b.list_id, b.url, b.title, b.description, b.domain, b.image_hash, b.created_at
 			 FROM bookmarks b
 			 WHERE ${where}
 			 ORDER BY b.created_at DESC, b.id DESC
@@ -118,7 +120,7 @@ export function searchBookmarks(input: SearchInput): { bookmarks: Bookmark[]; to
 export function getBookmark(id: number): Bookmark | undefined {
 	const row = db
 		.prepare(
-			'SELECT id, list_id, url, title, description, domain, image_path, created_at FROM bookmarks WHERE id = ?'
+			'SELECT id, list_id, url, title, description, domain, image_hash, created_at FROM bookmarks WHERE id = ?'
 		)
 		.get(id) as BookmarkRow | undefined;
 	return row ? attachTags([row])[0] : undefined;
@@ -135,7 +137,7 @@ export interface NewBookmark {
 	title: string;
 	description: string;
 	domain: string;
-	image: string | null;
+	image: Thumbnail | null;
 	tags: string[];
 }
 
@@ -145,8 +147,8 @@ export function insertBookmark(input: NewBookmark): number {
 	return db.transaction(() => {
 		const result = db
 			.prepare(
-				`INSERT INTO bookmarks (list_id, url, url_key, title, description, domain, image_path, created_at, updated_at)
-				 VALUES (@listId, @url, @urlKey, @title, @description, @domain, @image, @now, @now)`
+				`INSERT INTO bookmarks (list_id, url, url_key, title, description, domain, image_data, image_mime, image_hash, created_at, updated_at)
+				 VALUES (@listId, @url, @urlKey, @title, @description, @domain, @imageData, @imageMime, @imageHash, @now, @now)`
 			)
 			.run({
 				listId: input.listId,
@@ -155,7 +157,9 @@ export function insertBookmark(input: NewBookmark): number {
 				title: input.title,
 				description: input.description,
 				domain: input.domain,
-				image: input.image,
+				imageData: input.image?.data ?? null,
+				imageMime: input.image?.mime ?? null,
+				imageHash: input.image?.hash ?? null,
 				now
 			});
 		const id = Number(result.lastInsertRowid);
@@ -166,13 +170,17 @@ export function insertBookmark(input: NewBookmark): number {
 
 export function updateBookmark(
 	id: number,
-	changes: { title: string; tags: string[]; image?: string | null }
+	changes: { title: string; tags: string[]; image?: Thumbnail | null }
 ): void {
 	db.transaction(() => {
 		if (changes.image !== undefined) {
-			db.prepare('UPDATE bookmarks SET title = ?, image_path = ?, updated_at = ? WHERE id = ?').run(
+			db.prepare(
+				'UPDATE bookmarks SET title = ?, image_data = ?, image_mime = ?, image_hash = ?, updated_at = ? WHERE id = ?'
+			).run(
 				changes.title,
-				changes.image,
+				changes.image?.data ?? null,
+				changes.image?.mime ?? null,
+				changes.image?.hash ?? null,
 				Date.now(),
 				id
 			);
@@ -188,12 +196,45 @@ export function updateBookmark(
 	})();
 }
 
-/** True when a bookmark other than `exceptBookmarkId` still points at the cached image file. */
-export function imagePathInUse(image: string, exceptBookmarkId: number): boolean {
-	return (
-		db.prepare('SELECT 1 FROM bookmarks WHERE image_path = ? AND id != ?').get(image, exceptBookmarkId) !==
-		undefined
+/** The stored thumbnail for one bookmark, ready to be streamed. */
+export function getBookmarkImage(id: number): { data: string; mime: string } | undefined {
+	const row = db
+		.prepare('SELECT image_data, image_mime FROM bookmarks WHERE id = ?')
+		.get(id) as { image_data: string | null; image_mime: string | null } | undefined;
+
+	if (!row?.image_data || !row.image_mime) return undefined;
+	return { data: row.image_data, mime: row.image_mime };
+}
+
+/**
+ * One-shot: images stored before the resize/re-encode pipeline existed are
+ * still whatever the page served (often a 2000 px PNG). Re-run them through
+ * prepareThumbnail once, then remember it is done.
+ */
+export async function normalizeStoredThumbnails(): Promise<number> {
+	if (getSetting('thumbnails_normalized') === '1') return 0;
+
+	const rows = db
+		.prepare('SELECT id, image_data FROM bookmarks WHERE image_data IS NOT NULL')
+		.all() as { id: number; image_data: string }[];
+	const update = db.prepare(
+		'UPDATE bookmarks SET image_data = ?, image_mime = ?, image_hash = ? WHERE id = ?'
 	);
+
+	let changed = 0;
+	for (const row of rows) {
+		const prepared = await prepareThumbnail(Buffer.from(row.image_data, 'base64'));
+		if (!prepared) continue;
+		update.run(prepared.data, prepared.mime, prepared.hash, row.id);
+		changed += 1;
+	}
+
+	setSetting('thumbnails_normalized', '1');
+	// The old base64 blobs are dead pages now. VACUUM rewrites them away, and in
+	// WAL mode the main file is only truncated by a checkpoint.
+	db.exec('VACUUM');
+	db.pragma('wal_checkpoint(TRUNCATE)');
+	return changed;
 }
 
 export function deleteBookmark(id: number): void {

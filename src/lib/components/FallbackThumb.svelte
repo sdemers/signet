@@ -14,6 +14,6 @@
 	const palette = $derived(palettes[[...domain].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % palettes.length]);
 </script>
 
-<div class="flex h-full w-full items-center justify-center bg-gradient-to-br {palette}">
+<div class="flex h-full w-full items-center justify-center bg-linear-to-br {palette}">
 	<span class="text-4xl font-bold text-white/80">{domain.slice(0, 1).toUpperCase()}</span>
 </div>

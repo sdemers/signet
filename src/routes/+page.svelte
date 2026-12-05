@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+	import { tick } from 'svelte';
 	import AddBookmarkDialog from '#lib/components/AddBookmarkDialog.svelte';
 	import BookmarkCard from '#lib/components/BookmarkCard.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
@@ -6,12 +8,34 @@
 	let { data, form } = $props();
 
 	let addOpen = $state(false);
+	let searchInput = $state<HTMLInputElement>();
+	let refocusSearch = false;
+
+	function onSearchSubmit(): void {
+		refocusSearch = true;
+		// Submitting the same query may not navigate at all; don't keep the flag.
+		setTimeout(() => (refocusSearch = false), 2000);
+	}
+
+	afterNavigate(async () => {
+		if (!refocusSearch) return;
+		refocusSearch = false;
+		await tick();
+		searchInput?.focus();
+		// The new value can land a tick after this runs, so place the caret once
+		// the input actually holds the query.
+		requestAnimationFrame(() => {
+			const input = searchInput;
+			if (!input) return;
+			input.setSelectionRange(input.value.length, input.value.length);
+		});
+	});
 
 	const actionError = $derived(
 		form && typeof form === 'object' && 'error' in form ? String(form.error) : ''
 	);
 	const actionNotice = $derived(
-		form && typeof form === 'object' && 'notice' in form ? String(form.notice) : ''
+		form && typeof form === 'object' && 'notice' in form ? String(form.notice) : data.notice
 	);
 	const currentList = $derived(data.lists.find((list) => list.id === data.listId));
 
@@ -35,7 +59,6 @@
 		lists={data.lists}
 		listId={data.listId}
 		defaultListId={data.defaultListId}
-		onAdd={() => (addOpen = true)}
 	/>
 
 	<main class="flex-1 p-4 lg:p-6">
@@ -50,20 +73,30 @@
 			</p>
 		{/if}
 
-		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h1 class="text-lg font-semibold tracking-tight">{currentList?.name ?? 'Bookmarks'}</h1>
-			<p class="text-xs text-zinc-500">
-				{data.total}
-				{data.total === 1 ? 'bookmark' : 'bookmarks'}
-			</p>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<div class="flex items-baseline gap-2">
+				<h1 class="text-lg font-semibold tracking-tight">{currentList?.name ?? 'Bookmarks'}</h1>
+				<p class="text-xs text-zinc-500">
+					{data.total}
+					{data.total === 1 ? 'bookmark' : 'bookmarks'}
+				</p>
+			</div>
+			<button
+				type="button"
+				onclick={() => (addOpen = true)}
+				class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+			>
+				+ New bookmark
+			</button>
 		</div>
 
-		<form method="GET" class="mt-4 flex flex-wrap items-center gap-2">
+		<form method="GET" onsubmit={onSearchSubmit} class="mt-4 flex flex-wrap items-center gap-2">
 			<input type="hidden" name="list" value={data.listId} />
 			{#if data.tag}
 				<input type="hidden" name="tag" value={data.tag} />
 			{/if}
 			<input
+				bind:this={searchInput}
 				name="q"
 				value={data.q}
 				placeholder="Search titles, descriptions and URLs"

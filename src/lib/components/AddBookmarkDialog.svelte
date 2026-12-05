@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import type { List } from '#lib/server/lists';
 	import type { TagCount } from '#lib/server/tags';
@@ -53,7 +54,7 @@
 			busy = true;
 			return async ({ result, update }) => {
 				busy = false;
-				if (result.type === 'success') {
+				if (result.type === 'success' || result.type === 'redirect') {
 					formElement?.reset();
 					formVersion += 1;
 					open = false;
@@ -63,6 +64,7 @@
 		}}
 		class="space-y-3"
 	>
+		<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 		<div>
 			<label class="text-xs font-medium text-zinc-500" for="add-url">URL</label>
 			<input

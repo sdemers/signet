@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS bookmarks (
 	title TEXT NOT NULL,
 	description TEXT,
 	domain TEXT NOT NULL,
-	image_path TEXT,
+	image_data TEXT,
+	image_mime TEXT,
+	image_hash TEXT,
 	created_at INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL
 );

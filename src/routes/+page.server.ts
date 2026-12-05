@@ -4,24 +4,24 @@ import {
 	PAGE_SIZE,
 	deleteBookmark,
 	getBookmark,
-	imagePathInUse,
 	insertBookmark,
 	moveBookmark,
 	searchBookmarks,
 	updateBookmark,
 	urlKeyExists
 } from '#lib/server/bookmarks';
+import { fetchThumbnail, prepareThumbnail, type Thumbnail } from '#lib/server/image';
 import {
 	allLists,
 	createList,
 	defaultListId,
 	deleteList,
+	ensureArchiveList,
 	mergeLists,
 	renameList
 } from '#lib/server/lists';
 import { fetchPreview } from '#lib/server/preview';
 import { tagsByList } from '#lib/server/tags';
-import { cacheThumbnail, cacheUploadedThumbnail, removeThumbnail } from '#lib/server/thumbs';
 import { SESSION_COOKIE, destroySession } from '#lib/server/session';
 import { UrlError, normalizeUrl } from '#lib/server/url';
 import type { Actions, PageServerLoad } from './$types';
@@ -39,6 +39,8 @@ export const load: PageServerLoad = ({ url }) => {
 
 	const { bookmarks, total } = searchBookmarks({ listId, q, tag, page: 1, perPage: show });
 	const tagsByListValue = tagsByList();
+	// Set by actions that redirect back here with a one-off message.
+	const notice = (url.searchParams.get('notice') ?? '').trim().slice(0, 200);
 
 	return {
 		lists,
@@ -49,6 +51,7 @@ export const load: PageServerLoad = ({ url }) => {
 		show,
 		bookmarks,
 		total,
+		notice,
 		pageSize: PAGE_SIZE,
 		tags: tagsByListValue[listId] ?? [],
 		tagsByList: tagsByListValue
@@ -68,6 +71,23 @@ function message(error: unknown, fallback: string): string {
 function validListId(value: FormDataEntryValue | null): number {
 	const id = asId(value);
 	return id && allLists().some((list) => list.id === id) ? id : defaultListId();
+}
+
+/**
+ * After an action SvelteKit navigates to the action URL, which drops the page's
+ * query string (the current list, search, tag). Redirect back instead.
+ */
+function backTo(form: FormData): string {
+	const raw = String(form.get('redirectTo') ?? '');
+	return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+}
+
+/** Carries a one-off message through the redirect, since the action result is lost. */
+function withNotice(target: string, notice: string): string {
+	const [path, search = ''] = target.split('?');
+	const params = new URLSearchParams(search);
+	params.set('notice', notice.slice(0, 200));
+	return `${path}?${params}`;
 }
 
 export const actions: Actions = {
@@ -91,15 +111,15 @@ export const actions: Actions = {
 
 		let title = titleOverride;
 		let description = '';
-		let image: string | null = null;
+		let image: Thumbnail | null = null;
 		let notice = '';
 
 		// A picture the user uploaded or pasted wins over the scraped one.
 		const upload = form.get('image');
 		if (upload instanceof File && upload.size > 0) {
-			image = cacheUploadedThumbnail(await upload.arrayBuffer(), upload.type);
+			image = await prepareThumbnail(Buffer.from(await upload.arrayBuffer()));
 			if (!image) {
-				notice = 'That image was skipped: use a JPEG, PNG, WebP, GIF or AVIF under 5 MB.';
+				notice = 'That image was skipped: pick a picture under 5 MB.';
 			}
 		}
 
@@ -107,7 +127,7 @@ export const actions: Actions = {
 			const preview = await fetchPreview(normalized.url);
 			description = preview.description.slice(0, 500);
 			if (!title) title = preview.title;
-			image ??= await cacheThumbnail(preview.imageUrl);
+			image ??= await fetchThumbnail(preview.imageUrl);
 		} catch (error) {
 			notice ||= `Saved without a preview: ${message(error, 'the page could not be read')}`;
 		}
@@ -125,7 +145,8 @@ export const actions: Actions = {
 			tags
 		});
 
-		return { ok: true, notice };
+		const target = backTo(form);
+		throw redirect(303, notice ? withNotice(target, notice) : target);
 	},
 
 	updateBookmark: async ({ request }) => {
@@ -138,32 +159,21 @@ export const actions: Actions = {
 
 		const title = String(form.get('title') ?? '').trim().slice(0, 300) || existing.title;
 		const tags = parseTags(String(form.get('tags') ?? ''));
-		let image: string | null | undefined;
+		let image: Thumbnail | null | undefined;
 
 		const upload = form.get('image');
 		if (upload instanceof File && upload.size > 0) {
-			const uploaded = cacheUploadedThumbnail(await upload.arrayBuffer(), upload.type);
-			if (!uploaded) {
-				return fail(400, {
-					error: 'That image could not be used. Pick a JPEG, PNG, WebP, GIF or AVIF under 5 MB.'
-				});
+			const prepared = await prepareThumbnail(Buffer.from(await upload.arrayBuffer()));
+			if (!prepared) {
+				return fail(400, { error: 'That image could not be used. Pick a picture under 5 MB.' });
 			}
-			if (existing.image && existing.image !== uploaded && !imagePathInUse(existing.image, id)) {
-				removeThumbnail(existing.image);
-			}
-			image = uploaded;
+			image = prepared;
 		}
 
 		if (form.get('refreshImage') && image === undefined) {
 			try {
 				const preview = await fetchPreview(existing.url);
-				const refreshed = await cacheThumbnail(preview.imageUrl);
-				if (refreshed) {
-					if (existing.image && !imagePathInUse(existing.image, id)) {
-						removeThumbnail(existing.image);
-					}
-					image = refreshed;
-				}
+				image = (await fetchThumbnail(preview.imageUrl)) ?? undefined;
 			} catch {
 				// keep the current thumbnail when the page cannot be re-read
 			}
@@ -177,11 +187,7 @@ export const actions: Actions = {
 		const id = asId((await request.formData()).get('id'));
 		if (!id) return fail(400, { error: 'Bookmark not found' });
 
-		const existing = getBookmark(id);
 		deleteBookmark(id);
-		if (existing?.image && !imagePathInUse(existing.image, id)) {
-			removeThumbnail(existing.image);
-		}
 		return { ok: true };
 	},
 
@@ -193,6 +199,20 @@ export const actions: Actions = {
 
 		moveBookmark(id, listId);
 		return { ok: true };
+	},
+
+	archiveBookmark: async ({ request }) => {
+		const form = await request.formData();
+		const id = asId(form.get('id'));
+		if (!id) return fail(400, { error: 'Bookmark not found' });
+
+		const existing = getBookmark(id);
+		if (!existing) return fail(404, { error: 'Bookmark not found' });
+
+		const archiveId = ensureArchiveList();
+		if (existing.listId !== archiveId) moveBookmark(id, archiveId);
+
+		throw redirect(303, backTo(form));
 	},
 
 	createList: async ({ request }) => {

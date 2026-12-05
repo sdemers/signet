@@ -25,7 +25,7 @@
 	>
 		<div class="flex items-center gap-2">
 			<img src="/favicon.svg" alt="" class="h-7 w-7" />
-			<h1 class="text-sm font-semibold tracking-tight">svelte-marks</h1>
+			<h1 class="text-sm font-semibold tracking-tight">Signet</h1>
 		</div>
 
 		<div>

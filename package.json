@@ -1,5 +1,5 @@
 {
-	"name": "svelte-marks",
+	"name": "signet",
 	"private": true,
 	"version": "0.1.0",
 	"type": "module",
@@ -29,6 +29,7 @@
 	},
 	"dependencies": {
 		"better-sqlite3": "^13.2.0",
-		"node-html-parser": "^9.0.10"
+		"node-html-parser": "^9.0.10",
+		"sharp": "^0.35.6"
 	}
 }

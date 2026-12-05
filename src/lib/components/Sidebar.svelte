@@ -3,12 +3,8 @@
 	import { forgetPassphrase } from '#lib/passphrase-storage';
 	import type { List } from '#lib/server/lists';
 
-	let {
-		lists,
-		listId,
-		defaultListId,
-		onAdd
-	}: { lists: List[]; listId: number; defaultListId: number; onAdd: () => void } = $props();
+	let { lists, listId, defaultListId }: { lists: List[]; listId: number; defaultListId: number } =
+		$props();
 
 	let creating = $state(false);
 	let newName = $state('');
@@ -20,16 +16,8 @@
 <aside class="flex flex-col gap-4 border-zinc-200 p-4 lg:h-screen lg:w-72 lg:shrink-0 lg:border-r">
 	<div class="flex items-center gap-2">
 		<img src="/favicon.svg" alt="" class="h-7 w-7" />
-		<span class="text-sm font-semibold tracking-tight">svelte-marks</span>
+		<span class="text-sm font-semibold tracking-tight">Signet</span>
 	</div>
-
-	<button
-		type="button"
-		onclick={onAdd}
-		class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-	>
-		+ New bookmark
-	</button>
 
 	<nav class="flex flex-col gap-1" aria-label="Lists">
 		{#each lists as list (list.id)}

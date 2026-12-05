@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import type { Bookmark } from '#lib/server/bookmarks';
 	import type { List } from '#lib/server/lists';
 	import type { TagCount } from '#lib/server/tags';
@@ -21,17 +22,35 @@
 
 	let imageFailed = $state(false);
 	let editOpen = $state(false);
+	let menuOpen = $state(false);
 	// Bumped after a save so the picker drops its preview and chosen file.
 	let pickerGeneration = $state(0);
 	const created = $derived(new Date(bookmark.createdAt).toLocaleDateString());
 	const available = $derived(tagsByList[bookmark.listId] ?? []);
+
+	// Close the menu when clicking anywhere outside it.
+	let menuElement = $state<HTMLElement>();
+
+	$effect(() => {
+		if (!menuOpen) return;
+		const close = (event: MouseEvent) => {
+			const target = event.target;
+			if (menuElement && target instanceof Node && menuElement.contains(target)) return;
+			menuOpen = false;
+		};
+		document.addEventListener('click', close);
+		return () => document.removeEventListener('click', close);
+	});
+
+	const menuItemClass =
+		'block w-full rounded px-2 py-1.5 text-left text-xs text-zinc-700 hover:bg-zinc-100';
 
 	const inputClass =
 		'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 focus:border-indigo-500 focus:outline-none';
 </script>
 
 <article
-	class="group flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white transition hover:border-zinc-300"
+	class="group flex flex-col rounded-xl border border-zinc-200 bg-white transition hover:border-zinc-300"
 >
 	<a
 		href={bookmark.url}
@@ -39,11 +58,11 @@
 		rel="noopener noreferrer"
 		aria-hidden="true"
 		tabindex="-1"
-		class="block aspect-[16/10] overflow-hidden bg-zinc-100"
+		class="block aspect-16/10 overflow-hidden rounded-t-xl bg-zinc-100"
 	>
 		{#if bookmark.image && !imageFailed}
 			<img
-				src="/thumbs/{bookmark.image}"
+				src={bookmark.image}
 				alt=""
 				loading="lazy"
 				class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
@@ -67,7 +86,51 @@
 
 		<div class="flex items-center justify-between gap-2 text-xs text-zinc-500">
 			<span class="truncate">{bookmark.domain}</span>
-			<time datetime={new Date(bookmark.createdAt).toISOString()}>{created}</time>
+			<div class="flex shrink-0 items-center gap-1">
+				<time datetime={new Date(bookmark.createdAt).toISOString()}>{created}</time>
+
+				<details bind:this={menuElement} bind:open={menuOpen} class="relative">
+					<summary
+						class="cursor-pointer list-none rounded-md px-1.5 text-xl leading-none text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+						aria-label="Actions for {bookmark.title}"
+					>
+						⋯
+					</summary>
+					<div
+						class="absolute bottom-full right-0 z-20 mb-1 w-40 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg"
+					>
+						<button
+							type="button"
+							class={menuItemClass}
+							onclick={() => {
+								menuOpen = false;
+								editOpen = true;
+							}}
+						>
+							Edit
+						</button>
+
+						<form
+							method="POST"
+							action="?/archiveBookmark"
+							use:enhance={() => {
+								return async ({ update }) => {
+									menuOpen = false;
+									await update();
+								};
+							}}
+						>
+							<input type="hidden" name="id" value={bookmark.id} />
+							<input
+								type="hidden"
+								name="redirectTo"
+								value="{page.url.pathname}{page.url.search}"
+							/>
+							<button class={menuItemClass}>Archive</button>
+						</form>
+					</div>
+				</details>
+			</div>
 		</div>
 
 		{#if bookmark.tags.length}
@@ -83,10 +146,8 @@
 			</div>
 		{/if}
 
-		<details bind:open={editOpen} class="mt-auto">
-			<summary class="cursor-pointer list-none text-xs text-zinc-500 hover:text-zinc-800">Edit</summary>
-
-			<div class="mt-2 space-y-3 border-t border-zinc-200 pt-3">
+		{#if editOpen}
+			<div class="mt-auto space-y-3 border-t border-zinc-200 pt-3">
 				<form
 					method="POST"
 					action="?/updateBookmark"
@@ -148,7 +209,15 @@
 						Delete bookmark
 					</button>
 				</form>
+
+				<button
+					type="button"
+					onclick={() => (editOpen = false)}
+					class="w-full rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+				>
+					Close
+				</button>
 			</div>
-		</details>
+		{/if}
 	</div>
 </article>

@@ -1,6 +1,7 @@
 import { db } from './db';
 
 export const DEFAULT_LIST_NAME = 'Default';
+export const ARCHIVE_LIST_NAME = 'Archive';
 const MAX_NAME_LENGTH = 40;
 
 export interface List {
@@ -48,14 +49,23 @@ export function defaultListId(): number {
 }
 
 export function ensureDefaultList(): number {
-	const existing = db.prepare('SELECT id FROM lists WHERE name = ?').get(DEFAULT_LIST_NAME) as
+	return ensureList(DEFAULT_LIST_NAME);
+}
+
+/** Created at startup so Archive is always a valid destination. */
+export function ensureArchiveList(): number {
+	return ensureList(ARCHIVE_LIST_NAME);
+}
+
+function ensureList(name: string): number {
+	const existing = db.prepare('SELECT id FROM lists WHERE name = ?').get(name) as
 		| { id: number }
 		| undefined;
 	if (existing) return existing.id;
 
 	const result = db
 		.prepare('INSERT INTO lists (name, created_at) VALUES (?, ?)')
-		.run(DEFAULT_LIST_NAME, Date.now());
+		.run(name, Date.now());
 	return Number(result.lastInsertRowid);
 }
 
