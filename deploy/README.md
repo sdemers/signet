@@ -131,6 +131,32 @@ sudo systemctl enable --now svelte-marks@3002
 Add a matching Caddy `reverse_proxy` block for the second hostname pointing at
 `127.0.0.1:3002`.
 
+## Option B: Docker (simpler)
+
+Instead of Node + systemd, run Signet as a container:
+
+```sh
+# on the VPS
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-plugin
+sudo usermod -aG docker $USER   # log out and back in for group to take effect
+```
+
+Clone and start:
+
+```sh
+git clone https://github.com/sdemers/signet.git
+cd signet
+nano docker-compose.yml   # set ORIGIN=https://signet.yourdomain.com
+docker compose up -d
+```
+
+Caddy for TLS (recommended): run Caddy on the host (per step 6 above) and
+reverse-proxy to `localhost:3000`.
+
+Visit `https://signet.yourdomain.com` → `/setup` to choose your passphrase.
+Bookmarks and thumbnails persist in the `signet-data` Docker volume.
+
 ## Maintenance
 
 ```sh
