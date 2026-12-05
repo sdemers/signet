@@ -6,9 +6,10 @@ signet.yourdomain.com {
 	encode zstd gzip
 
 	reverse_proxy 127.0.0.1:3001 {
-		header_up Host {upstream_hostport}
+		# Keep the public hostname: rewriting it to the upstream address makes
+		# adapter-node derive the wrong origin when ORIGIN is unset, which fails
+		# form POSTs with "Cross-site POST form submissions are forbidden".
+		header_up Host {host}
 		header_up X-Real-IP {remote}
-		header_up X-Forwarded-Proto {scheme}
-		header_up X-Forwarded-For {remote}
 	}
 }

@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   signet:
     build: .
@@ -8,7 +6,11 @@ services:
       - "3001:3001"
     environment:
       - PORT=3001
-      - ORIGIN=https://your.site.com
+      # Must match the URL you open in the browser exactly, or SvelteKit rejects
+      # every form POST with "Cross-site POST form submissions are forbidden".
+      # Defaults to localhost so `docker compose up` works out of the box; set
+      # ORIGIN=https://your.domain in the shell or a .env file for production.
+      - ORIGIN=${ORIGIN:-http://localhost:3001}
       - DATA_DIR=/data
       - BODY_SIZE_LIMIT=6M
     volumes:
