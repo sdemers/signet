@@ -1,5 +1,5 @@
 import { parse } from 'node-html-parser';
-import { safeFetch, UrlError } from './url';
+import { hasBlurStep, safeFetch, UrlError } from './url';
 
 export interface Preview {
 	title: string;
@@ -71,31 +71,39 @@ export function extractMeta(html: string, baseUrl: string): Preview {
 		return null;
 	};
 
-	let imageUrl = resolveHttpUrl(
-		firstMeta('og:image:secure_url', 'og:image:url', 'og:image', 'twitter:image', 'twitter:image:src'),
-		baseUrl
-	);
+	// Ordered candidates. The meta tag comes first, but some sites put a
+	// blurred placeholder there while the page still renders the real poster, so
+	// a blurred candidate is skipped in favour of the next one.
+	const candidates: string[] = [];
+	const add = (value: string | null | undefined) => {
+		const url = resolveHttpUrl(value ?? null, baseUrl);
+		if (url && !candidates.includes(url)) candidates.push(url);
+	};
 
-	if (!imageUrl) {
-		for (const link of root.querySelectorAll('link')) {
-			if ((link.getAttribute('rel') ?? '').toLowerCase().includes('image_src')) {
-				imageUrl = resolveHttpUrl(link.getAttribute('href'), baseUrl);
-				if (imageUrl) break;
-			}
-		}
+	for (const key of ['og:image:secure_url', 'og:image:url', 'og:image', 'twitter:image', 'twitter:image:src']) {
+		add(meta.get(key));
 	}
 
-	if (!imageUrl) {
-		for (const img of root.querySelectorAll('img')) {
-			const width = Number.parseInt(img.getAttribute('width') ?? '', 10);
-			const height = Number.parseInt(img.getAttribute('height') ?? '', 10);
-			if (Number.isFinite(width) && width > 0 && width < 200) continue;
-			if (Number.isFinite(height) && height > 0 && height < 120) continue;
-			const src = img.getAttribute('src') ?? img.getAttribute('data-src');
-			imageUrl = resolveHttpUrl(src, baseUrl);
-			if (imageUrl) break;
+	// <video poster> usually sits inside <noscript>, which the parser skips.
+	for (const match of html.matchAll(/<video[^>]*\sposter=["']([^"']+)["']/gi)) add(match[1]);
+
+	for (const link of root.querySelectorAll('link')) {
+		const rel = (link.getAttribute('rel') ?? '').toLowerCase();
+		if (rel.includes('preload') && (link.getAttribute('as') ?? '').toLowerCase() === 'image') {
+			add(link.getAttribute('href'));
 		}
+		if (rel.includes('image_src')) add(link.getAttribute('href'));
 	}
+
+	for (const img of root.querySelectorAll('img')) {
+		const width = Number.parseInt(img.getAttribute('width') ?? '', 10);
+		const height = Number.parseInt(img.getAttribute('height') ?? '', 10);
+		if (Number.isFinite(width) && width > 0 && width < 200) continue;
+		if (Number.isFinite(height) && height > 0 && height < 120) continue;
+		add(img.getAttribute('src') ?? img.getAttribute('data-src'));
+	}
+
+	const imageUrl = candidates.find((url) => !hasBlurStep(url)) ?? null;
 
 	const rawTitle =
 		firstMeta('og:title', 'twitter:title') ??

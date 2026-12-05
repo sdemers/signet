@@ -57,4 +57,35 @@ describe('extractMeta', () => {
 		expect(result.imageUrl).toBeNull();
 		expect(result.title).toBe('Spaced out');
 	});
+
+	it('skips a blurred og:image in favour of the real poster', () => {
+		const html = `
+			<head>
+				<meta property="og:image" content="https://cdn.test/a/tok/b(2),s(w:16,h:9),webp/16x9.3.jpg" />
+			</head>
+			<body>
+				<video poster="https://cdn.test/a/tok/s(w:1280,h:720),webp/1280x720.3.jpg"></video>
+			</body>`;
+		expect(extractMeta(html, 'https://example.com').imageUrl).toBe(
+			'https://cdn.test/a/tok/s(w:1280,h:720),webp/1280x720.3.jpg'
+		);
+	});
+
+	it('uses a preload image when the og:image is blurred', () => {
+		const html = `
+			<head>
+				<meta property="og:image" content="https://cdn.test/a/tok/b(2)/16x9.jpg" />
+				<link rel="preload" as="image" href="https://cdn.test/hero.jpg" />
+			</head>`;
+		expect(extractMeta(html, 'https://example.com').imageUrl).toBe('https://cdn.test/hero.jpg');
+	});
+
+	it('returns no image when every candidate is blurred', () => {
+		const html = `
+			<head>
+				<meta property="og:image" content="https://cdn.test/a/tok/b(2)/16x9.jpg" />
+				<link rel="preload" as="image" href="https://cdn.test/a/tok/b(4)/tiny.jpg" />
+			</head>`;
+		expect(extractMeta(html, 'https://example.com').imageUrl).toBeNull();
+	});
 });

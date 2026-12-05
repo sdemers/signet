@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { safeFetch } from './url';
+import { hasBlurStep, safeFetch } from './url';
 
 /** Longest side a stored thumbnail keeps. */
 const MAX_SIDE = 1024;
 const QUALITY = 82;
 // Caps decode memory: 50 MP is far above any screenshot or preview image.
 const MAX_INPUT_PIXELS = 50_000_000;
+// Anything smaller is a placeholder, not a picture
+export const MIN_THUMB_SIDE = 200;
 
 export interface Thumbnail {
 	/** base64 of the encoded bytes, stored in the database */
@@ -14,6 +16,13 @@ export interface Thumbnail {
 	mime: string;
 	/** short content hash, used to bust the browser cache when the image changes */
 	hash: string;
+	width: number;
+	height: number;
+}
+
+/** True when a scraped image is a blurred CDN placeholder or a postage stamp. */
+export function isPlaceholderImage(url: string, width: number, height: number): boolean {
+	return hasBlurStep(url) || Math.max(width, height) < MIN_THUMB_SIDE;
 }
 
 /**
@@ -32,17 +41,19 @@ export async function prepareThumbnail(input: Buffer | Uint8Array): Promise<Thum
 
 	try {
 		const [webp, jpeg] = await Promise.all([
-			pipeline().webp({ quality: QUALITY }).toBuffer(),
-			pipeline().jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer()
+			pipeline().webp({ quality: QUALITY }).toBuffer({ resolveWithObject: true }),
+			pipeline().jpeg({ quality: QUALITY, mozjpeg: true }).toBuffer({ resolveWithObject: true })
 		]);
 
-		const useWebp = webp.length <= jpeg.length;
-		const bytes = useWebp ? webp : jpeg;
+		const useWebp = webp.data.length <= jpeg.data.length;
+		const chosen = useWebp ? webp : jpeg;
 
 		return {
-			data: bytes.toString('base64'),
+			data: chosen.data.toString('base64'),
 			mime: useWebp ? 'image/webp' : 'image/jpeg',
-			hash: createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+			hash: createHash('sha256').update(chosen.data).digest('hex').slice(0, 16),
+			width: chosen.info.width,
+			height: chosen.info.height
 		};
 	} catch {
 		return null;
@@ -52,6 +63,8 @@ export async function prepareThumbnail(input: Buffer | Uint8Array): Promise<Thum
 /** Downloads a page's preview image and runs it through the same pipeline. */
 export async function fetchThumbnail(imageUrl: string | null): Promise<Thumbnail | null> {
 	if (!imageUrl) return null;
+	// Skip the download outright when the URL already declares a blur step.
+	if (hasBlurStep(imageUrl)) return null;
 
 	try {
 		const { body } = await safeFetch(imageUrl, {
@@ -59,7 +72,9 @@ export async function fetchThumbnail(imageUrl: string | null): Promise<Thumbnail
 			accept: 'image/*',
 			timeoutMs: 10000
 		});
-		return await prepareThumbnail(body);
+		const thumbnail = await prepareThumbnail(body);
+		if (!thumbnail) return null;
+		return isPlaceholderImage(imageUrl, thumbnail.width, thumbnail.height) ? null : thumbnail;
 	} catch {
 		return null;
 	}

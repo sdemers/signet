@@ -121,6 +121,15 @@ const USER_AGENT =
 	'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 /**
+ * Some CDNs carry the transform in the path, and a b(...)
+ * step means the site is handing out a blurred placeholder — usually to
+ * datacenter IPs. The bytes are useless as a thumbnail.
+ */
+export function hasBlurStep(url: string): boolean {
+	return /(^|[/,(])b\(/.test(url);
+}
+
+/**
  * Fetches a public URL, re-validating every redirect hop and capping the body size.
  * This is the only outbound fetch the app performs, so the SSRF checks live here.
  */
