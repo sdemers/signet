@@ -1,0 +1,16 @@
+node_modules
+build
+.svelte-kit
+data
+.env
+*.db
+*.db-wal
+*.db-shm
+.git
+.gitignore
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md
+deploy
+tests

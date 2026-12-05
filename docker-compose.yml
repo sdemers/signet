@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  signet:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - ORIGIN=https://bm.grafe.top
+      - DATA_DIR=/data
+      - BODY_SIZE_LIMIT=6M
+    volumes:
+      - signet-data:/data
+
+volumes:
+  signet-data:
