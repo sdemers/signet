@@ -389,11 +389,15 @@ async function main() {
 	const original = await describeImage(Buffer.from(image.body));
 	const thumb = await prepareThumbnail(image.body);
 
+	// xhcdn-style URLs carry their transform in the path; a "b(...)" step is a blur.
+	const placeholder = /(^|[,(])b\(/.test(imageUrl) || Math.max(original.width ?? 0, original.height ?? 0) < 200;
+
 	const result = {
 		ok: Boolean(thumb),
 		page: opts.url,
 		imageUrl,
 		source,
+		placeholder,
 		imageStatus: image.status,
 		imageType: image.contentType,
 		original,
@@ -416,6 +420,9 @@ async function main() {
 	console.log(`image       ${imageUrl}`);
 	console.log(`served      HTTP ${result.imageStatus} ${result.imageType} ${original.bytes} bytes`);
 	console.log(`original    ${original.format} ${original.width}x${original.height}  blur=${fmt(original.blur)}`);
+	if (result.placeholder) {
+		console.log('placeholder YES — the site served a blurred/tiny image (blur transform or <200 px)');
+	}
 	if (result.thumbnail) {
 		const t = result.thumbnail;
 		console.log(`signet      ${t.mime} ${t.width}x${t.height} ${t.bytes} bytes  blur=${fmt(t.blur)}`);
