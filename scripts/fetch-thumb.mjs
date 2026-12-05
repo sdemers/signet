@@ -105,32 +105,35 @@ function hasBlurStep(url) {
 
 /** Ordered, deduped image candidates with the rule that produced each. */
 function collectCandidates(html, root, meta, baseUrl) {
-	const candidates = [];
-	const add = (value, source) => {
+	const primary = [];
+	const fallback = [];
+	const push = (list, value, source) => {
 		const url = resolveHttpUrl(value ?? null, baseUrl);
-		if (url && !candidates.some((candidate) => candidate.url === url)) candidates.push({ url, source });
+		if (url && !list.some((candidate) => candidate.url === url)) list.push({ url, source });
 	};
 
 	for (const key of ['og:image:secure_url', 'og:image:url', 'og:image', 'twitter:image', 'twitter:image:src']) {
-		add(meta.get(key), `meta[${key}]`);
+		push(primary, meta.get(key), `meta[${key}]`);
 	}
 	// <video poster> usually sits inside <noscript>, which the parser skips.
-	for (const match of html.matchAll(/<video[^>]*\sposter=["']([^"']+)["']/gi)) add(match[1], '<video poster>');
+	for (const match of html.matchAll(/<video[^>]*\sposter=["']([^"']+)["']/gi)) push(primary, match[1], '<video poster>');
 	for (const link of root.querySelectorAll('link')) {
 		const rel = (link.getAttribute('rel') ?? '').toLowerCase();
+		const href = link.getAttribute('href');
 		if (rel.includes('preload') && (link.getAttribute('as') ?? '').toLowerCase() === 'image') {
-			add(link.getAttribute('href'), 'link[rel=preload][as=image]');
+			if (!/(^|\/)(promo|banner|ads?)\//i.test(href ?? '')) push(primary, href, 'link[rel=preload][as=image]');
 		}
-		if (rel.includes('image_src')) add(link.getAttribute('href'), 'link[rel*=image_src]');
+		if (rel.includes('image_src')) push(primary, href, 'link[rel*=image_src]');
 	}
 	for (const img of root.querySelectorAll('img')) {
 		const width = Number.parseInt(img.getAttribute('width') ?? '', 10);
 		const height = Number.parseInt(img.getAttribute('height') ?? '', 10);
 		if (Number.isFinite(width) && width > 0 && width < 200) continue;
 		if (Number.isFinite(height) && height > 0 && height < 120) continue;
-		add(img.getAttribute('src') ?? img.getAttribute('data-src'), '<img>');
+		push(fallback, img.getAttribute('src') ?? img.getAttribute('data-src'), '<img>');
 	}
-	return candidates;
+
+	return { primary, fallback };
 }
 
 /** Same priority as Signet, plus which rule won so alternatives are comparable. */
@@ -145,11 +148,16 @@ export function extractMeta(html, baseUrl) {
 		return null;
 	};
 
-	// The meta tag comes first, but some sites put a blurred placeholder
-	// there while the page still renders the real poster, so blurred candidates
-	// are skipped in favour of the next one.
-	const candidates = collectCandidates(html, root, meta, baseUrl);
-	const chosen = candidates.find((candidate) => !hasBlurStep(candidate.url)) ?? null;
+	// Prefer a sharper candidate, but a blurred placeholder is still the page's
+	// own image — better than a related-video thumbnail from the <img> fallback.
+	const { primary, fallback } = collectCandidates(html, root, meta, baseUrl);
+	const ownImage = primary.find((candidate) => !hasBlurStep(candidate.url)) ?? null;
+	const chosen =
+		ownImage ??
+		primary[0] ??
+		fallback.find((candidate) => !hasBlurStep(candidate.url)) ??
+		fallback[0] ??
+		null;
 
 	const rawTitle =
 		firstMeta('og:title', 'twitter:title')?.value ??
@@ -161,7 +169,13 @@ export function extractMeta(html, baseUrl) {
 		.replace(/\s+/g, ' ')
 		.trim();
 
-	return { title, description, imageUrl: chosen?.url ?? null, source: chosen?.source ?? null, candidates };
+	return {
+		title,
+		description,
+		imageUrl: chosen?.url ?? null,
+		source: chosen?.source ?? null,
+		candidates: [...primary, ...fallback]
+	};
 }
 
 /** Every image URL the page offers, for --list. */
@@ -343,18 +357,31 @@ async function main() {
 		const html = new TextDecoder('utf-8').decode(page.body);
 
 		if (opts.list) {
-			const candidates = listCandidates(html, page.finalUrl);
+			const { primary, fallback } = listCandidates(html, page.finalUrl);
 			console.log(
 				`page ${opts.url} -> ${page.finalUrl} (${page.status}, ${page.contentType}, ${page.body.length} bytes)`
 			);
-			if (candidates.length === 0) console.log('  (no image candidates)');
-			const chosen = candidates.find((candidate) => !hasBlurStep(candidate.url));
-			for (const candidate of candidates) {
+			const ownImage = primary.find((candidate) => !hasBlurStep(candidate.url)) ?? null;
+			const chosen =
+				ownImage ??
+				primary[0] ??
+				fallback.find((candidate) => !hasBlurStep(candidate.url)) ??
+				fallback[0] ??
+				null;
+
+			const print = (candidate, kind) => {
 				const mark = candidate === chosen ? '->' : hasBlurStep(candidate.url) ? '!!' : '  ';
-				const note = hasBlurStep(candidate.url) ? '  (blurred placeholder)' : '';
+				const note = hasBlurStep(candidate.url)
+					? '  (blurred placeholder)'
+					: kind === 'fallback'
+						? '  (related <img>, only used when no declared image exists)'
+						: '';
 				console.log(`  ${mark} ${candidate.source}\t${candidate.url}${note}`);
-			}
-			if (!chosen) console.log('  Signet would store no image: every candidate is a placeholder');
+			};
+			primary.forEach((candidate) => print(candidate, 'primary'));
+			fallback.forEach((candidate) => print(candidate, 'fallback'));
+			if (primary.length === 0 && fallback.length === 0) console.log('  (no image candidates)');
+			if (!chosen) console.log('  Signet would store no image: no usable candidate');
 			return;
 		}
 
@@ -468,7 +495,10 @@ function selftest() {
 		'<meta property="og:image" content="https://cdn.test/a/tok/b(2)/16x9.jpg">',
 		base
 	);
-	assert(allBlurred.imageUrl === null, 'no image when every candidate is blurred');
+	assert(
+		allBlurred.imageUrl === 'https://cdn.test/a/tok/b(2)/16x9.jpg',
+		'keeps a blurred og:image when nothing sharper exists'
+	);
 
 	const preloadOnly = extractMeta(
 		'<link rel="preload" as="image" href="https://cdn.test/hero.jpg">',

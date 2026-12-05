@@ -80,12 +80,32 @@ describe('extractMeta', () => {
 		expect(extractMeta(html, 'https://example.com').imageUrl).toBe('https://cdn.test/hero.jpg');
 	});
 
-	it('returns no image when every candidate is blurred', () => {
+	it('keeps the blurred og:image when nothing sharper exists', () => {
 		const html = `
 			<head>
 				<meta property="og:image" content="https://cdn.test/a/tok/b(2)/16x9.jpg" />
 				<link rel="preload" as="image" href="https://cdn.test/a/tok/b(4)/tiny.jpg" />
 			</head>`;
-		expect(extractMeta(html, 'https://example.com').imageUrl).toBeNull();
+		expect(extractMeta(html, 'https://example.com').imageUrl).toBe('https://cdn.test/a/tok/b(2)/16x9.jpg');
+	});
+
+	it('never substitutes a related-video thumbnail for a blurred poster', () => {
+		const html = `
+			<head><meta property="og:image" content="https://cdn.test/a/tok/b(2)/16x9.jpg" /></head>
+			<body>
+				<video poster="https://cdn.test/a/tok/b(2)/poster.jpg"></video>
+				<img src="/other-video-1.jpg" width="640" height="360" />
+				<img src="/other-video-2.jpg" width="640" height="360" />
+			</body>`;
+		expect(extractMeta(html, 'https://example.com').imageUrl).toBe('https://cdn.test/a/tok/b(2)/16x9.jpg');
+	});
+
+	it('ignores promo art preloaded as an image', () => {
+		const html = `
+			<head>
+				<meta property="og:image" content="https://cdn.test/a/tok/b(2)/16x9.jpg" />
+				<link rel="preload" as="image" href="https://cdn.test/promo/message/banner.jpg" />
+			</head>`;
+		expect(extractMeta(html, 'https://example.com').imageUrl).toBe('https://cdn.test/a/tok/b(2)/16x9.jpg');
 	});
 });

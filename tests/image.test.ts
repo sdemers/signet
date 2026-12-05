@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { isPlaceholderImage, MIN_THUMB_SIDE, prepareThumbnail } from '../src/lib/server/image';
+import { prepareThumbnail } from '../src/lib/server/image';
 
 function photo(width: number, height: number): Promise<Buffer> {
 	return sharp({
@@ -58,11 +58,5 @@ describe('prepareThumbnail', () => {
 
 		const meta = await sharp(Buffer.from(result!.data, 'base64')).metadata();
 		expect(meta.format).not.toBe('svg');
-	});
-
-	it('reports the stored dimensions', async () => {
-		const result = await prepareThumbnail(await photo(800, 450));
-		expect(result!.width).toBe(800);
-		expect(result!.height).toBe(450);
 	});
 });

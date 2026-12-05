@@ -71,28 +71,32 @@ export function extractMeta(html: string, baseUrl: string): Preview {
 		return null;
 	};
 
-	// Ordered candidates. The meta tag comes first, but some sites put a
-	// blurred placeholder there while the page still renders the real poster, so
-	// a blurred candidate is skipped in favour of the next one.
-	const candidates: string[] = [];
-	const add = (value: string | null | undefined) => {
+	// Candidates split in two. `primary` describes the page's own image; `fallback`
+	// is any large <img>, which on a video page means *related* videos. When a
+	// site blurs its own image (datacenter IPs), guessing from <img> shows the
+	// wrong picture, so we would rather return nothing.
+	const primary: string[] = [];
+	const fallback: string[] = [];
+	const push = (list: string[], value: string | null | undefined) => {
 		const url = resolveHttpUrl(value ?? null, baseUrl);
-		if (url && !candidates.includes(url)) candidates.push(url);
+		if (url && !list.includes(url)) list.push(url);
 	};
 
 	for (const key of ['og:image:secure_url', 'og:image:url', 'og:image', 'twitter:image', 'twitter:image:src']) {
-		add(meta.get(key));
+		push(primary, meta.get(key));
 	}
 
 	// <video poster> usually sits inside <noscript>, which the parser skips.
-	for (const match of html.matchAll(/<video[^>]*\sposter=["']([^"']+)["']/gi)) add(match[1]);
+	for (const match of html.matchAll(/<video[^>]*\sposter=["']([^"']+)["']/gi)) push(primary, match[1]);
 
 	for (const link of root.querySelectorAll('link')) {
 		const rel = (link.getAttribute('rel') ?? '').toLowerCase();
+		const href = link.getAttribute('href');
 		if (rel.includes('preload') && (link.getAttribute('as') ?? '').toLowerCase() === 'image') {
-			add(link.getAttribute('href'));
+			// Promo/banner art is preloaded too, but it is not the page's image.
+			if (!/(^|\/)(promo|banner|ads?)\//i.test(href ?? '')) push(primary, href);
 		}
-		if (rel.includes('image_src')) add(link.getAttribute('href'));
+		if (rel.includes('image_src')) push(primary, href);
 	}
 
 	for (const img of root.querySelectorAll('img')) {
@@ -100,10 +104,14 @@ export function extractMeta(html: string, baseUrl: string): Preview {
 		const height = Number.parseInt(img.getAttribute('height') ?? '', 10);
 		if (Number.isFinite(width) && width > 0 && width < 200) continue;
 		if (Number.isFinite(height) && height > 0 && height < 120) continue;
-		add(img.getAttribute('src') ?? img.getAttribute('data-src'));
+		push(fallback, img.getAttribute('src') ?? img.getAttribute('data-src'));
 	}
 
-	const imageUrl = candidates.find((url) => !hasBlurStep(url)) ?? null;
+	// Prefer a sharper candidate, but a blurred placeholder is still the page's
+	// own image — better than a related-video thumbnail from the <img> fallback.
+	const ownImage = primary.find((url) => !hasBlurStep(url));
+	const imageUrl =
+		ownImage ?? primary[0] ?? fallback.find((url) => !hasBlurStep(url)) ?? fallback[0] ?? null;
 
 	const rawTitle =
 		firstMeta('og:title', 'twitter:title') ??
