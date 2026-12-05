@@ -148,7 +148,7 @@ Clone and start:
 git clone https://github.com/sdemers/signet.git
 cd signet
 nano docker-compose.yml   # set ORIGIN=https://signet.yourdomain.com
-docker compose up -d
+docker compose up -d --build
 ```
 
 Caddy for TLS (recommended): run Caddy on the host (per step 6 above) and
