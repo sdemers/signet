@@ -2,6 +2,9 @@
 	"name": "signet",
 	"private": true,
 	"version": "0.1.0",
+	"engines": {
+		"node": ">=22"
+	},
 	"type": "module",
 	"imports": {
 		"#lib/*": "./src/lib/*"

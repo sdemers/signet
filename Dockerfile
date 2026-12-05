@@ -9,7 +9,7 @@
 #     -v signet-data:/data signet
 
 # ---------- Build stage ----------
-FROM node:20-bookworm AS build
+FROM node:22-bookworm AS build
 WORKDIR /app
 
 # Native module build tools (better-sqlite3 compiles from source)
@@ -22,10 +22,11 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build
+# Increase Node heap for the Vite/SvelteKit build (avoids segfault in containers)
+RUN NODE_OPTIONS=--max-old-space-size=3072 npm run build
 
 # ---------- Run stage ----------
-FROM node:20-slim
+FROM node:22-slim
 WORKDIR /app
 
 RUN groupadd -r signet && useradd -r -g signet signet

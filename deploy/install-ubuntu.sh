@@ -10,9 +10,9 @@ apt-get update -y
 echo "==> Installing prerequisites"
 apt-get install -y curl gnupg ca-certificates lsb-release
 
-echo "==> Installing Node.js 20 LTS (nodesource)"
+echo "==> Installing Node.js 22 LTS (nodesource)"
 if ! command -v node >/dev/null 2>&1; then
-	curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+	curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 	apt-get install -y nodejs
 fi
 node --version
