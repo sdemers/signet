@@ -1,0 +1,17 @@
+[Unit]
+Description=Signet bookmark manager (instance %i)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/signet
+EnvironmentFile=/etc/signet/%i.env
+ExecStart=/usr/bin/node build
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+User=signet
+Group=signet
+
+[Install]
+WantedBy=multi-user.target

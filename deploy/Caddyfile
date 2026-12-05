@@ -1,0 +1,14 @@
+# Signet — Caddy reverse proxy
+# Replace signet.yourdomain.com with your actual domain.
+# Add more blocks for additional instances (signet2.yourdomain.com → 127.0.0.1:3002, etc.)
+
+signet.yourdomain.com {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:3001 {
+		header_up Host {upstream_hostport}
+		header_up X-Real-IP {remote}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote}
+	}
+}
