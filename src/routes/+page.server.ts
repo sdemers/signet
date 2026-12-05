@@ -171,11 +171,15 @@ export const actions: Actions = {
 		}
 
 		if (form.get('refreshImage') && image === undefined) {
+			// An explicit refetch always replaces the current thumbnail, even when
+			// the new one cannot be fetched: keeping the old image would hide the
+			// failure. Discard first, then overwrite if the fetch succeeds.
+			image = null;
 			try {
 				const preview = await fetchPreview(existing.url);
-				image = (await fetchThumbnail(preview.imageUrl)) ?? undefined;
+				image = await fetchThumbnail(preview.imageUrl);
 			} catch {
-				// keep the current thumbnail when the page cannot be re-read
+				// No preview available; the current thumbnail stays discarded.
 			}
 		}
 
