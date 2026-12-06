@@ -1,10 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
-import { normalizeStoredThumbnails } from '#lib/server/bookmarks';
+import { normalizeStoredThumbnails, purgeArchivedBookmarks } from '#lib/server/bookmarks';
 import { ensureArchiveList } from '#lib/server/lists';
 import { passphraseConfigured, SESSION_COOKIE, sessionIsValid } from '#lib/server/session';
 
 const PUBLIC_PATHS = new Set(['/login']);
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Runs once when the server boots — not during `vite build`. */
 export const init: ServerInit = async () => {
@@ -20,6 +21,19 @@ export const init: ServerInit = async () => {
 		// A failed re-encode must not stop the app from serving the originals.
 		console.error('Thumbnail normalisation failed:', error);
 	}
+
+	// Archived bookmarks expire; sweep now and once a day after that so a
+	// long-running process does not keep them forever.
+	const purge = () => {
+		try {
+			const removed = purgeArchivedBookmarks();
+			if (removed > 0) console.log(`Purged ${removed} archived bookmark(s) past retention`);
+		} catch (error) {
+			console.error('Archived bookmark purge failed:', error);
+		}
+	};
+	purge();
+	setInterval(purge, DAY_MS).unref();
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

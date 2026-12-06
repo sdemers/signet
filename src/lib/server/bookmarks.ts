@@ -1,6 +1,7 @@
 import type { Thumbnail } from './image';
 import { prepareThumbnail } from './image';
 import { db, getSetting, setSetting } from './db';
+import { archiveListId } from './lists';
 import { pruneTags, setBookmarkTags } from './tags';
 
 export const PAGE_SIZE = 30;
@@ -250,4 +251,24 @@ export function moveBookmark(id: number, listId: number): void {
 		Date.now(),
 		id
 	);
+}
+
+/** How long an archived bookmark is kept before it is deleted for good. */
+export const ARCHIVE_RETENTION_DAYS = 45;
+
+/**
+ * Permanently deletes bookmarks that have sat in the Archive untouched for longer
+ * than the retention window. Returns how many were removed.
+ */
+export function purgeArchivedBookmarks(now = Date.now()): number {
+	const archiveId = archiveListId();
+	if (archiveId === null) return 0;
+
+	const cutoff = now - ARCHIVE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+	const result = db
+		.prepare('DELETE FROM bookmarks WHERE list_id = ? AND updated_at < ?')
+		.run(archiveId, cutoff);
+
+	if (result.changes > 0) pruneTags();
+	return result.changes;
 }

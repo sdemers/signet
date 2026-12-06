@@ -62,6 +62,14 @@ export function ensureArchiveList(): number {
 	return ensureList(ARCHIVE_LIST_NAME);
 }
 
+/** The Archive list's id, or null when it has not been created yet. */
+export function archiveListId(): number | null {
+	const row = db.prepare('SELECT id FROM lists WHERE name = ?').get(ARCHIVE_LIST_NAME) as
+		| { id: number }
+		| undefined;
+	return row?.id ?? null;
+}
+
 function ensureList(name: string): number {
 	const existing = db.prepare('SELECT id FROM lists WHERE name = ?').get(name) as
 		| { id: number }
