@@ -9,6 +9,20 @@
 
 	let creating = $state(false);
 	let newName = $state('');
+	let navElement = $state<HTMLElement>();
+
+	$effect(() => {
+		// The list menus are <details> popups, which stay open on their own. Close
+		// whichever one is open when the click lands outside it.
+		const close = (event: PointerEvent) => {
+			if (!navElement || !(event.target instanceof Node)) return;
+			for (const menu of navElement.querySelectorAll<HTMLDetailsElement>('details[open]')) {
+				if (!menu.contains(event.target)) menu.open = false;
+			}
+		};
+		window.addEventListener('pointerdown', close, true);
+		return () => window.removeEventListener('pointerdown', close, true);
+	});
 
 	const inputClass =
 		'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 focus:border-indigo-500 focus:outline-none';
@@ -20,7 +34,7 @@
 		<span class="text-sm font-semibold tracking-tight">Signet</span>
 	</a>
 
-	<nav class="flex flex-col gap-1" aria-label="Lists">
+	<nav bind:this={navElement} class="flex flex-col gap-1" aria-label="Lists">
 		{#each lists as list (list.id)}
 			<div
 				class="group flex items-center rounded-lg {list.id === listId
