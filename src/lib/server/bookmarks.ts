@@ -169,6 +169,13 @@ export function insertBookmark(input: NewBookmark): number {
 	})();
 }
 
+/** Fills in a thumbnail that arrived after the row was created. */
+export function setBookmarkImage(id: number, image: Thumbnail): void {
+	db.prepare(
+		'UPDATE bookmarks SET image_data = ?, image_mime = ?, image_hash = ? WHERE id = ?'
+	).run(image.data, image.mime, image.hash, id);
+}
+
 export function updateBookmark(
 	id: number,
 	changes: { title: string; tags: string[]; image?: Thumbnail | null }

@@ -9,14 +9,14 @@
 
 	let creating = $state(false);
 	let newName = $state('');
-	let navElement = $state<HTMLElement>();
+	let asideElement = $state<HTMLElement>();
 
 	$effect(() => {
 		// The list menus are <details> popups, which stay open on their own. Close
 		// whichever one is open when the click lands outside it.
 		const close = (event: PointerEvent) => {
-			if (!navElement || !(event.target instanceof Node)) return;
-			for (const menu of navElement.querySelectorAll<HTMLDetailsElement>('details[open]')) {
+			if (!asideElement || !(event.target instanceof Node)) return;
+			for (const menu of asideElement.querySelectorAll<HTMLDetailsElement>('details[open]')) {
 				if (!menu.contains(event.target)) menu.open = false;
 			}
 		};
@@ -28,13 +28,16 @@
 		'mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 focus:border-indigo-500 focus:outline-none';
 </script>
 
-<aside class="flex flex-col gap-4 border-zinc-200 p-4 lg:h-screen lg:w-72 lg:shrink-0 lg:border-r">
+<aside
+	bind:this={asideElement}
+	class="flex flex-col gap-4 border-zinc-200 p-4 lg:h-screen lg:w-72 lg:shrink-0 lg:border-r"
+>
 	<a href="/" class="flex items-center gap-2" aria-label="Signet — go to the Default list">
 		<img src="/favicon.svg" alt="" class="h-7 w-7" />
 		<span class="text-sm font-semibold tracking-tight">Signet</span>
 	</a>
 
-	<nav bind:this={navElement} class="flex flex-col gap-1" aria-label="Lists">
+	<nav class="flex flex-col gap-1" aria-label="Lists">
 		{#each lists as list (list.id)}
 			<div
 				class="group flex items-center rounded-lg {list.id === listId
@@ -151,4 +154,11 @@
 			Log out
 		</button>
 	</form>
+
+	<a
+		href="/import"
+		class="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+	>
+		Import bookmarks
+	</a>
 </aside>
