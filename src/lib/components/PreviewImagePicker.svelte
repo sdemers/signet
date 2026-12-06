@@ -51,12 +51,23 @@
 		useFile(file);
 	}
 
-	// Pastes land on whatever is focused inside the same form, so listen there.
+	// A paste lands on whatever holds focus, which is not always inside the form:
+	// a click on the dialog heading leaves it on the dialog. Listen on the document
+	// and only react while the dialog holding this picker is open, so a closed
+	// dialog never swallows pastes meant for the page.
 	$effect(() => {
-		const form = input?.form;
-		if (!form) return;
-		form.addEventListener('paste', onPaste as EventListener);
-		return () => form.removeEventListener('paste', onPaste as EventListener);
+		const element = input;
+		if (!element) return;
+
+		const document = element.ownerDocument;
+		const handle = (event: Event) => {
+			const dialog = element.closest('dialog');
+			if (dialog && !dialog.open) return;
+			onPaste(event as ClipboardEvent);
+		};
+
+		document.addEventListener('paste', handle);
+		return () => document.removeEventListener('paste', handle);
 	});
 
 	$effect(() => () => {
