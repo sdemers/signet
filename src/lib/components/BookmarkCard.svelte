@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance, type ActionResult } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Bookmark } from '#lib/server/bookmarks';
 	import type { List } from '#lib/server/lists';
@@ -27,6 +28,19 @@
 	let pickerGeneration = $state(0);
 	const created = $derived(new Date(bookmark.createdAt).toLocaleDateString());
 	const available = $derived(tagsByList[bookmark.listId] ?? []);
+
+	/**
+	 * These actions redirect back to the page we are already on, so the follow-up
+	 * is a refresh. The default navigation scrolls to the top, which throws the
+	 * reader out of a long list after every edit.
+	 */
+	async function settle(result: ActionResult, update: () => Promise<void>): Promise<void> {
+		if (result.type === 'redirect') {
+			await goto(result.location, { reset: false, replace: true, refreshAll: true });
+			return;
+		}
+		await update();
+	}
 
 	// Close the menu when clicking anywhere outside it.
 	let menuElement = $state<HTMLElement>();
@@ -114,9 +128,9 @@
 							method="POST"
 							action="?/archiveBookmark"
 							use:enhance={() => {
-								return async ({ update }) => {
+								return async ({ result, update }) => {
 									menuOpen = false;
-									await update();
+									await settle(result, update);
 								};
 							}}
 						>
@@ -158,7 +172,7 @@
 								editOpen = false;
 								pickerGeneration += 1;
 							}
-							await update();
+							await settle(result, update);
 						};
 					}}
 				>
@@ -183,7 +197,16 @@
 					</button>
 				</form>
 
-				<form method="POST" action="?/moveBookmark" use:enhance class="flex gap-2">
+				<form
+					method="POST"
+					action="?/moveBookmark"
+					use:enhance={() => {
+						return async ({ result, update }) => {
+							await settle(result, update);
+						};
+					}}
+					class="flex gap-2"
+				>
 					<input type="hidden" name="id" value={bookmark.id} />
 					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
 					<select name="listId" class="flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs">
@@ -198,8 +221,8 @@
 					method="POST"
 					action="?/deleteBookmark"
 					use:enhance={() => {
-						return async ({ update }) => {
-							await update();
+						return async ({ result, update }) => {
+							await settle(result, update);
 						};
 					}}
 					onsubmit={(event) => {
