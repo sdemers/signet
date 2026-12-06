@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { tick } from 'svelte';
 	import AddBookmarkDialog from '#lib/components/AddBookmarkDialog.svelte';
 	import BookmarkCard from '#lib/components/BookmarkCard.svelte';
@@ -52,6 +52,49 @@
 
 		return `?${params}`;
 	}
+
+	let sentinel = $state<HTMLAnchorElement>();
+	let loading = $state(false);
+
+	async function loadMore(): Promise<void> {
+		const el = sentinel;
+		if (loading || !el || data.bookmarks.length >= data.total) return;
+
+		const before = data.bookmarks.length;
+		loading = true;
+		try {
+			await goto(el.getAttribute('href') ?? '', {
+				reset: false,
+				replace: true
+			});
+		} finally {
+			loading = false;
+		}
+
+		// The server caps how many rows one request may return. Stop when a load
+		// brings nothing new so a clamped request cannot loop forever.
+		if (data.bookmarks.length <= before) return;
+
+		await tick();
+		// A short page leaves the bottom on screen; keep filling until it moves off.
+		if (sentinel && sentinel.getBoundingClientRect().top <= window.innerHeight + 200) {
+			void loadMore();
+		}
+	}
+
+	$effect(() => {
+		const el = sentinel;
+		if (!el) return;
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+			},
+			{ rootMargin: '600px' }
+		);
+		observer.observe(el);
+		return () => observer.disconnect();
+	});
 </script>
 
 <div class="min-h-screen lg:flex">
@@ -152,10 +195,17 @@
 			{#if data.bookmarks.length < data.total}
 				<div class="mt-6 flex justify-center">
 					<a
+						bind:this={sentinel}
 						href={href({ show: data.show + data.pageSize })}
+						onclick={(event) => {
+							event.preventDefault();
+							void loadMore();
+						}}
 						class="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100"
 					>
-						Load {Math.min(data.pageSize, data.total - data.bookmarks.length)} more
+						{loading
+							? 'Loading…'
+							: `Load ${Math.min(data.pageSize, data.total - data.bookmarks.length)} more`}
 					</a>
 				</div>
 			{/if}

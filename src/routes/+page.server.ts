@@ -26,6 +26,10 @@ import { SESSION_COOKIE, destroySession } from '#lib/server/session';
 import { UrlError, normalizeUrl } from '#lib/server/url';
 import type { Actions, PageServerLoad } from './$types';
 
+// The page grows by PAGE_SIZE on scroll, and every request re-reads the whole
+// visible window, so this bounds the worst-case payload.
+const MAX_SHOW = 5000;
+
 export const load: PageServerLoad = ({ url }) => {
 	const lists = allLists();
 	const fallbackListId = defaultListId();
@@ -35,7 +39,10 @@ export const load: PageServerLoad = ({ url }) => {
 
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120);
 	const tag = (url.searchParams.get('tag') ?? '').trim().toLowerCase().slice(0, 32);
-	const show = Math.min(600, Math.max(PAGE_SIZE, Number(url.searchParams.get('show')) || PAGE_SIZE));
+	const show = Math.min(
+		MAX_SHOW,
+		Math.max(PAGE_SIZE, Number(url.searchParams.get('show')) || PAGE_SIZE)
+	);
 
 	const { bookmarks, total } = searchBookmarks({ listId, q, tag, page: 1, perPage: show });
 	const tagsByListValue = tagsByList();
