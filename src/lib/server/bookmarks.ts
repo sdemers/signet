@@ -263,6 +263,16 @@ export function moveBookmark(id: number, listId: number): void {
 /** How long an archived bookmark is kept before it is deleted for good. */
 export const ARCHIVE_RETENTION_DAYS = 45;
 
+/** Empties the Archive on demand. Returns how many bookmarks went. */
+export function emptyArchive(): number {
+	const archiveId = archiveListId();
+	if (archiveId === null) return 0;
+
+	const result = db.prepare('DELETE FROM bookmarks WHERE list_id = ?').run(archiveId);
+	if (result.changes > 0) pruneTags();
+	return result.changes;
+}
+
 /**
  * Permanently deletes bookmarks that have sat in the Archive untouched for longer
  * than the retention window. Returns how many were removed.

@@ -4,7 +4,12 @@
 	import { forgetPassphrase } from '#lib/passphrase-storage';
 	import type { List } from '#lib/server/lists';
 
-	let { lists, listId, defaultListId }: { lists: List[]; listId: number; defaultListId: number } =
+	let {
+		lists,
+		listId,
+		defaultListId,
+		archiveListId
+	}: { lists: List[]; listId: number; defaultListId: number; archiveListId: number | null } =
 		$props();
 
 	let creating = $state(false);
@@ -87,6 +92,29 @@
 									Merge and delete this list
 								</button>
 							</form>
+
+							{#if list.id === archiveListId}
+								<form
+									method="POST"
+									action="?/emptyArchive"
+									use:enhance={({ cancel }) => {
+										// preventDefault is not enough: enhance submits through its own
+										// listener, so the confirmation has to cancel it here.
+										if (
+											!confirm(
+												`Delete all ${list.count} archived bookmarks forever? This cannot be undone.`
+											)
+										) {
+											cancel();
+										}
+									}}
+								>
+									<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
+									<button class="w-full rounded-md bg-rose-50 px-2 py-1 text-xs text-rose-700 hover:bg-rose-100">
+										Purge (empty the Archive)
+									</button>
+								</form>
+							{/if}
 
 							<form method="POST" action="?/deleteList" use:enhance>
 								<input type="hidden" name="id" value={list.id} />

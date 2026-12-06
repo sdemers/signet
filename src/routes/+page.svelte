@@ -102,6 +102,7 @@
 		lists={data.lists}
 		listId={data.listId}
 		defaultListId={data.defaultListId}
+		archiveListId={data.archiveListId}
 	/>
 
 	<main class="flex-1 p-4 lg:p-6">

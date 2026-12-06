@@ -220,13 +220,13 @@
 				<form
 					method="POST"
 					action="?/deleteBookmark"
-					use:enhance={() => {
+					use:enhance={({ cancel }) => {
+						// preventDefault is not enough: enhance submits through its own
+						// listener, so the confirmation has to cancel it here.
+						if (!confirm('Delete this bookmark?')) cancel();
 						return async ({ result, update }) => {
 							await settle(result, update);
 						};
-					}}
-					onsubmit={(event) => {
-						if (!confirm('Delete this bookmark?')) event.preventDefault();
 					}}
 				>
 					<input type="hidden" name="id" value={bookmark.id} />

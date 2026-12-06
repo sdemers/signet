@@ -3,6 +3,7 @@ import { parseTags } from '#lib/tags';
 import {
 	PAGE_SIZE,
 	deleteBookmark,
+	emptyArchive,
 	getBookmark,
 	insertBookmark,
 	moveBookmark,
@@ -13,6 +14,7 @@ import {
 import { fetchThumbnail, prepareThumbnail, type Thumbnail } from '#lib/server/image';
 import {
 	allLists,
+	archiveListId,
 	createList,
 	defaultListId,
 	deleteList,
@@ -53,6 +55,7 @@ export const load: PageServerLoad = ({ url }) => {
 		lists,
 		listId,
 		defaultListId: fallbackListId,
+		archiveListId: archiveListId(),
 		q,
 		tag,
 		show,
@@ -265,6 +268,21 @@ export const actions: Actions = {
 			return fail(400, { error: message(error, 'Could not delete the list') });
 		}
 		throw redirect(303, backTo(form));
+	},
+
+	emptyArchive: async ({ request }) => {
+		const form = await request.formData();
+
+		let removed = 0;
+		try {
+			removed = emptyArchive();
+		} catch (error) {
+			return fail(400, { error: message(error, 'Could not empty the Archive') });
+		}
+
+		const notice =
+			removed === 1 ? 'Deleted 1 archived bookmark' : `Deleted ${removed} archived bookmarks`;
+		throw redirect(303, withNotice(backTo(form), notice));
 	},
 
 	mergeLists: async ({ request }) => {
