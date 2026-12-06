@@ -6,6 +6,7 @@
 	import type { List } from '#lib/server/lists';
 	import type { TagCount } from '#lib/server/tags';
 	import FallbackThumb from './FallbackThumb.svelte';
+	import Modal from './Modal.svelte';
 	import PreviewImagePicker from './PreviewImagePicker.svelte';
 	import TagEditor from './TagEditor.svelte';
 
@@ -161,89 +162,83 @@
 		{/if}
 
 		{#if editOpen}
-			<div class="mt-auto space-y-3 border-t border-zinc-200 pt-3">
-				<form
-					method="POST"
-					action="?/updateBookmark"
-					enctype="multipart/form-data"
-					use:enhance={() => {
-						return async ({ result, update }) => {
-							if (result.type === 'success' || result.type === 'redirect') {
-								editOpen = false;
-								pickerGeneration += 1;
-							}
-							await settle(result, update);
-						};
-					}}
-				>
-					<input type="hidden" name="id" value={bookmark.id} />
-					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
-					<label class="text-xs text-zinc-500" for="title-{bookmark.id}">Title</label>
-					<input id="title-{bookmark.id}" name="title" value={bookmark.title} class={inputClass} />
-					<div class="mt-2">
-						<TagEditor value={bookmark.tags} available={available} />
-					</div>
-					<div class="mt-2">
-						{#key pickerGeneration}
-							<PreviewImagePicker label="Replace preview image (optional)" />
-						{/key}
-					</div>
-					<label class="mt-2 flex items-center gap-2 text-xs text-zinc-500">
-						<input type="checkbox" name="refreshImage" class="accent-indigo-500" />
-						Refetch preview image
-					</label>
-					<button class="mt-2 w-full rounded-md bg-zinc-100 px-2 py-1.5 text-xs hover:bg-zinc-200">
-						Save changes
-					</button>
-				</form>
+			<Modal bind:open={editOpen} title="Edit bookmark">
+				<div class="space-y-3">
+					<form
+						method="POST"
+						action="?/updateBookmark"
+						enctype="multipart/form-data"
+						use:enhance={() => {
+							return async ({ result, update }) => {
+								if (result.type === 'success' || result.type === 'redirect') {
+									editOpen = false;
+									pickerGeneration += 1;
+								}
+								await settle(result, update);
+							};
+						}}
+					>
+						<input type="hidden" name="id" value={bookmark.id} />
+						<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
+						<label class="text-xs text-zinc-500" for="title-{bookmark.id}">Title</label>
+						<input id="title-{bookmark.id}" name="title" value={bookmark.title} class={inputClass} />
+						<div class="mt-2">
+							<TagEditor value={bookmark.tags} available={available} />
+						</div>
+						<div class="mt-2">
+							{#key pickerGeneration}
+								<PreviewImagePicker label="Replace preview image (optional)" />
+							{/key}
+						</div>
+						<label class="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+							<input type="checkbox" name="refreshImage" class="accent-indigo-500" />
+							Refetch preview image
+						</label>
+						<button class="mt-2 w-full rounded-md bg-zinc-100 px-2 py-1.5 text-xs hover:bg-zinc-200">
+							Save changes
+						</button>
+					</form>
 
-				<form
-					method="POST"
-					action="?/moveBookmark"
-					use:enhance={() => {
-						return async ({ result, update }) => {
-							await settle(result, update);
-						};
-					}}
-					class="flex gap-2"
-				>
-					<input type="hidden" name="id" value={bookmark.id} />
-					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
-					<select name="listId" class="flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs">
-						{#each lists as list (list.id)}
-							<option value={list.id} selected={list.id === bookmark.listId}>{list.name}</option>
-						{/each}
-					</select>
-					<button class="rounded-md bg-zinc-100 px-2 py-1 text-xs hover:bg-zinc-200">Move</button>
-				</form>
+					<form
+						method="POST"
+						action="?/moveBookmark"
+						use:enhance={() => {
+							return async ({ result, update }) => {
+								await settle(result, update);
+							};
+						}}
+						class="flex gap-2"
+					>
+						<input type="hidden" name="id" value={bookmark.id} />
+						<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
+						<select name="listId" class="flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs">
+							{#each lists as list (list.id)}
+								<option value={list.id} selected={list.id === bookmark.listId}>{list.name}</option>
+							{/each}
+						</select>
+						<button class="rounded-md bg-zinc-100 px-2 py-1 text-xs hover:bg-zinc-200">Move</button>
+					</form>
 
-				<form
-					method="POST"
-					action="?/deleteBookmark"
-					use:enhance={({ cancel }) => {
-						// preventDefault is not enough: enhance submits through its own
-						// listener, so the confirmation has to cancel it here.
-						if (!confirm('Delete this bookmark?')) cancel();
-						return async ({ result, update }) => {
-							await settle(result, update);
-						};
-					}}
-				>
-					<input type="hidden" name="id" value={bookmark.id} />
-					<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
-					<button class="w-full rounded-md bg-rose-50 px-2 py-1.5 text-xs text-rose-700 hover:bg-rose-100">
-						Delete bookmark
-					</button>
-				</form>
-
-				<button
-					type="button"
-					onclick={() => (editOpen = false)}
-					class="w-full rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-				>
-					Close
-				</button>
-			</div>
+					<form
+						method="POST"
+						action="?/deleteBookmark"
+						use:enhance={({ cancel }) => {
+							// preventDefault is not enough: enhance submits through its own
+							// listener, so the confirmation has to cancel it here.
+							if (!confirm('Delete this bookmark?')) cancel();
+							return async ({ result, update }) => {
+								await settle(result, update);
+							};
+						}}
+					>
+						<input type="hidden" name="id" value={bookmark.id} />
+						<input type="hidden" name="redirectTo" value="{page.url.pathname}{page.url.search}" />
+						<button class="w-full rounded-md bg-rose-50 px-2 py-1.5 text-xs text-rose-700 hover:bg-rose-100">
+							Delete bookmark
+						</button>
+					</form>
+				</div>
+			</Modal>
 		{/if}
 	</div>
 </article>

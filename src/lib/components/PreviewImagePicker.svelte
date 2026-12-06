@@ -1,5 +1,5 @@
 <script lang="ts">
-	let { label = 'Preview image (optional)', name = 'image' } = $props();
+	let { label = 'Preview', name = 'image' } = $props();
 
 	let uid = $props.id();
 	let input = $state<HTMLInputElement>();
@@ -65,29 +65,39 @@
 </script>
 
 <div>
-	<label class="text-xs font-medium text-zinc-500" for="{uid}-image">{label}</label>
+	<span class="text-xs font-medium text-zinc-500">{label}</span>
 
-	<label
-		for="{uid}-image"
-		class="mt-1 flex aspect-16/10 w-full cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed border-zinc-300 bg-zinc-50 hover:border-zinc-400 focus-within:border-indigo-500"
+	<!-- A button only so a click focuses it and Ctrl+V bubbles to the form's paste
+	     handler. Opening the file dialog is the Upload control's job. -->
+	<button
+		type="button"
+		class="mt-1 flex aspect-16/10 w-full cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed border-zinc-300 bg-zinc-50 hover:border-zinc-400 focus:border-indigo-500 focus:outline-none"
 	>
 		{#if previewUrl}
 			<img src={previewUrl} alt="" class="h-full w-full object-cover" />
 		{:else}
 			<span class="text-xs text-zinc-400">Preview</span>
 		{/if}
-		<input
-			bind:this={input}
-			id="{uid}-image"
-			type="file"
-			{name}
-			accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-			onchange={(event) => useFile(event.currentTarget.files?.[0])}
-			class="sr-only"
-		/>
-	</label>
+	</button>
 
-	<p class="mt-1 text-[11px] text-zinc-400">Click to choose a file, or paste with Ctrl+V. Max 5 MB.</p>
+	<div class="mt-2 flex flex-wrap items-center gap-2">
+		<label
+			class="cursor-pointer rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-200"
+		>
+			Upload
+			<input
+				bind:this={input}
+				id="{uid}-image"
+				type="file"
+				{name}
+				accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+				onchange={(event) => useFile(event.currentTarget.files?.[0])}
+				class="sr-only"
+			/>
+		</label>
+		<p class="text-[11px] text-zinc-400">Click the preview, then press Ctrl+V. Max 5 MB.</p>
+	</div>
+
 	{#if error}
 		<p class="mt-1 text-[11px] text-rose-600">{error}</p>
 	{/if}

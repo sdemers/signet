@@ -19,6 +19,11 @@
 <dialog
 	bind:this={dialog}
 	onclose={() => (open = false)}
+	onkeydown={(event) => {
+		// Native Escape relies on the browser's close watcher; handle it plainly so
+		// the dialog is always dismissible.
+		if (event.key === 'Escape') open = false;
+	}}
 	class="m-auto w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 backdrop:bg-black/40"
 >
 	<div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3">
@@ -32,7 +37,7 @@
 			×
 		</button>
 	</div>
-	<div class="p-5">
+	<div class="max-h-[calc(90vh-4rem)] overflow-y-auto p-5">
 		{@render children()}
 	</div>
 </dialog>
