@@ -187,7 +187,7 @@
 						</div>
 						<div class="mt-2">
 							{#key pickerGeneration}
-								<PreviewImagePicker label="Replace preview image (optional)" />
+								<PreviewImagePicker label="Preview" />
 							{/key}
 						</div>
 						<label class="mt-2 flex items-center gap-2 text-xs text-zinc-500">
