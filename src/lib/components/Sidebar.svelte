@@ -15,10 +15,10 @@
 </script>
 
 <aside class="flex flex-col gap-4 border-zinc-200 p-4 lg:h-screen lg:w-72 lg:shrink-0 lg:border-r">
-	<div class="flex items-center gap-2">
+	<a href="/" class="flex items-center gap-2" aria-label="Signet — go to the Default list">
 		<img src="/favicon.svg" alt="" class="h-7 w-7" />
 		<span class="text-sm font-semibold tracking-tight">Signet</span>
-	</div>
+	</a>
 
 	<nav class="flex flex-col gap-1" aria-label="Lists">
 		{#each lists as list (list.id)}

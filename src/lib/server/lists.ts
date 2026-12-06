@@ -24,9 +24,14 @@ export function allLists(): List[] {
 			 FROM lists l
 			 LEFT JOIN bookmarks b ON b.list_id = l.id
 			 GROUP BY l.id
-			 ORDER BY l.name COLLATE NOCASE`
+			 ORDER BY CASE l.name
+			            WHEN @defaultName THEN 0
+			            WHEN @archiveName THEN 2
+			            ELSE 1
+			          END,
+			          l.name COLLATE NOCASE`
 		)
-		.all() as List[];
+		.all({ defaultName: DEFAULT_LIST_NAME, archiveName: ARCHIVE_LIST_NAME }) as List[];
 }
 
 export function getList(id: number): List | undefined {

@@ -30,6 +30,8 @@
 
 	// Close the menu when clicking anywhere outside it.
 	let menuElement = $state<HTMLElement>();
+	// The inline editor closes on an outside click too.
+	let editElement = $state<HTMLElement>();
 
 	$effect(() => {
 		if (!menuOpen) return;
@@ -37,6 +39,21 @@
 			const target = event.target;
 			if (menuElement && target instanceof Node && menuElement.contains(target)) return;
 			menuOpen = false;
+		};
+		document.addEventListener('click', close);
+		return () => document.removeEventListener('click', close);
+	});
+
+	$effect(() => {
+		if (!editOpen) return;
+		const close = (event: MouseEvent) => {
+			const target = event.target;
+			if (!(target instanceof Node)) return;
+			// Clicks inside the editor keep it open, and so do clicks on the menu
+			// item that opened it.
+			if (editElement?.contains(target)) return;
+			if (menuElement?.contains(target)) return;
+			editOpen = false;
 		};
 		document.addEventListener('click', close);
 		return () => document.removeEventListener('click', close);
@@ -147,7 +164,7 @@
 		{/if}
 
 		{#if editOpen}
-			<div class="mt-auto space-y-3 border-t border-zinc-200 pt-3">
+			<div bind:this={editElement} class="mt-auto space-y-3 border-t border-zinc-200 pt-3">
 				<form
 					method="POST"
 					action="?/updateBookmark"
